@@ -1,9 +1,9 @@
-import { geoPath } from 'd3-geo'
+import { geoGraticule10, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import { memo, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { FrameId } from '../data/quizzes'
-import { makeProjection, type Shape, type WorldMap } from './geo'
+import { makeProjection, type Inset, type Shape, type WorldMap } from './geo'
 import { DOT, pickPlace } from './hit'
 
 /** How a place is painted. Places left out get the plain land colour. */
@@ -21,11 +21,13 @@ interface Props {
   onPick?: (placeId: string) => void
   /** Places smaller than this on screen, in pixels, are drawn as dots. */
   dotBelow?: number
+  /** Room for floating controls, given the map's width. Must be a stable function. */
+  inset?: (width: number) => Inset
   /** Change this to zoom back out to the whole frame. */
   resetKey?: unknown
 }
 
-export function MapView({ world, frame, paint, label, names = [], ring, onPick, dotBelow = 14, resetKey }: Props) {
+export function MapView({ world, frame, paint, label, names = [], ring, onPick, dotBelow = 14, inset, resetKey }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const behaviour = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null)
@@ -43,7 +45,7 @@ export function MapView({ world, frame, paint, label, names = [], ring, onPick, 
 
   const drawn = useMemo(() => {
     if (!size) return null
-    const projection = makeProjection(frame, size.width, size.height)
+    const projection = makeProjection(frame, size.width, size.height, inset?.(size.width))
     const path = geoPath(projection).digits(1)
     const paths = world.shapes.map((s) => ({ shape: s, d: path(s.geometry) ?? '' })).filter((p) => p.d)
     const points = new Map<string, { x: number; y: number; extent: number }>()
@@ -53,8 +55,8 @@ export function MapView({ world, frame, paint, label, names = [], ring, onPick, 
       const [[x0, y0], [x1, y1]] = main ? path.bounds(main) : [[0, 0], [0, 0]]
       points.set(placeId, { x: xy[0], y: xy[1], extent: Math.max(x1 - x0, y1 - y0, 0) })
     }
-    return { paths, points }
-  }, [world, frame, size])
+    return { paths, points, grid: path(geoGraticule10()) ?? '' }
+  }, [world, frame, size, inset])
 
   useEffect(() => {
     if (!size || !svg.current) return
@@ -90,7 +92,7 @@ export function MapView({ world, frame, paint, label, names = [], ring, onPick, 
   const click = (e: MouseEvent<SVGSVGElement>) => {
     if (!onPick) return
     const bounds = e.currentTarget.getBoundingClientRect()
-    const land = (e.target as Element).closest('path')
+    const land = (e.target as Element).closest('path:not(.grid)')
     const picked = pickPlace(e.clientX - bounds.left, e.clientY - bounds.top, land?.getAttribute('data-place') ?? null, !!land, dots)
     if (picked) onPick(picked)
   }
@@ -102,6 +104,7 @@ export function MapView({ world, frame, paint, label, names = [], ring, onPick, 
       {size && drawn && (
         <svg ref={svg} width={size.width} height={size.height} role="img" aria-label={label} onClick={click} className={onPick && 'pickable'}>
           <g transform={view.toString()}>
+            <path className="grid" d={drawn.grid} />
             <Land paths={drawn.paths} paint={paint} />
           </g>
           {dots.map((d) => (

@@ -12,6 +12,10 @@ import { AGAIN, GOOD, type Attempt } from '../srs/types'
 import { formatTime } from './format'
 import { Results } from './Results'
 
+/** Keeps land out from under the question at the top and the buttons below. */
+const inset = (width: number) =>
+  width < 700 ? { top: 190, right: 0, bottom: 64, left: 0 } : { top: 104, right: 0, bottom: 60, left: 0 }
+
 interface Props {
   quizId: string
   title: string
@@ -137,16 +141,27 @@ export function QuizRunner({ quizId, title, mode, questions, retryMisses, frameF
 
   const wrongName = last?.wrongPlaceId ? getPlace(last.wrongPlaceId).name : null
   const feedback = last && (last.correct ? 'Right' : wrongName ? (naming ? `Not ${wrongName}` : `That's ${wrongName}`) : 'Missed')
-  const ask = last?.correct === false && naming ? `It's ${target.name}` : naming ? 'Which country is this?' : target.name
+  const ask = last?.correct === false && naming ? target.name : naming ? 'Which country is this?' : target.name
   const answered = quiz.answers.filter((a) => !a.retry).length
 
   return (
     <main className="quiz">
-      <header className="quiz-bar">
+      <div className="track" aria-hidden="true"><i style={{ width: `${(answered / quiz.total) * 100}%` }} /></div>
+      <header className="hud">
         <h1 className="sr-only">{title}</h1>
+        <div className="question">
         <div className={`sign ${last ? (last.correct ? 'is-right' : 'is-wrong') : ''}`} aria-live="polite">
           <strong>{last?.correct && naming ? target.name : ask}</strong>
           <span>{feedback ?? (current.retry ? 'One more try' : current.isNew ? 'New today' : naming ? 'Type its name' : 'Click it on the map')}</span>
+        </div>
+        {naming && (
+          <form onSubmit={submit}>
+            <label className="sr-only" htmlFor="answer">Country name</label>
+            <input id="answer" ref={input} value={text} onChange={(e) => type(e.target.value)} placeholder="Country name"
+              autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} aria-describedby="answer-hint" />
+            <p id="answer-hint" role="status">{last ? '' : hint}</p>
+          </form>
+        )}
         </div>
         <dl className="stats">
           <div><dt>Answered</dt><dd>{answered} of {quiz.total}</dd></div>
@@ -162,17 +177,9 @@ export function QuizRunner({ quizId, title, mode, questions, retryMisses, frameF
         ring={naming || last?.correct === false ? target.id : null}
         names={last ? [target.id, ...(last.wrongPlaceId ? [last.wrongPlaceId] : [])].map((id) => ({ placeId: id, text: getPlace(id).name })) : []}
         onPick={asking && !naming ? (id) => answer(id === target.id, id === target.id ? null : id) : undefined}
-        resetKey={last?.correct === false ? questionKey : `${frame}:${naming}`} />
+        inset={inset} resetKey={last?.correct === false ? questionKey : `${frame}:${naming}`} />
 
       <footer className="controls">
-        {naming && (
-          <form onSubmit={submit}>
-            <label className="sr-only" htmlFor="answer">Country name</label>
-            <input id="answer" ref={input} value={text} onChange={(e) => type(e.target.value)} placeholder="Country name"
-              autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} aria-describedby="answer-hint" />
-            <p id="answer-hint" role="status">{hint}</p>
-          </form>
-        )}
         <div className="actions">
           {last ? (
             <button className="button" onClick={next}>Continue</button>

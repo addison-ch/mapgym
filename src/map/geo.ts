@@ -63,9 +63,21 @@ const FRAMES: Record<Exclude<FrameId, 'world'>, [number, number, number, number]
   oceania: [112, -48, 206, 18],
 }
 
-export function makeProjection(frame: FrameId, width: number, height: number): GeoProjection {
+/** Space to keep clear of land, in pixels, for controls that float over the map. */
+export interface Inset {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+const NO_INSET: Inset = { top: 0, right: 0, bottom: 0, left: 0 }
+
+export function makeProjection(frame: FrameId, width: number, height: number, inset = NO_INSET): GeoProjection {
   const pad = Math.min(width, height) * 0.03
-  const extent: [[number, number], [number, number]] = [[pad, pad], [width - pad, height - pad]]
+  const extent: [[number, number], [number, number]] = [
+    [inset.left + pad, inset.top + pad],
+    [Math.max(inset.left + pad + 50, width - inset.right - pad), Math.max(inset.top + pad + 50, height - inset.bottom - pad)],
+  ]
   if (frame === 'world') {
     const corners: MultiPoint = { type: 'MultiPoint', coordinates: [[-168, 0], [190, 0], [11, 80], [11, -56]] }
     return geoEqualEarth().rotate([-11, 0]).fitExtent(extent, corners)

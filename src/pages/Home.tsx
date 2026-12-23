@@ -11,7 +11,7 @@ import { buildDaily } from '../srs/daily'
 import { localDay } from '../srs/day'
 import { cardKey, strength, type Strength } from '../srs/scheduler'
 import type { Skill } from '../srs/types'
-import { formatDue } from './format'
+import { formatDue, panelInset } from './format'
 
 const LEVELS: { id: Strength; name: string }[] = [
   { id: 'new', name: 'Not started' },
@@ -47,36 +47,37 @@ export function Home() {
 
   return (
     <main className="home">
-      <header className="top">
-        <h1>mapgym</h1>
-        <Account />
-      </header>
+      <div className="stage">
+        <header className="top">
+          <h1>mapgym</h1>
+          <Account />
+        </header>
 
-      <section className="today">
-        <div className="sign">
-          <h2>{daily.length ? "Today's quiz" : 'Done for today'}</h2>
-          <span>
-            {daily.length
-              ? [due && `${due} to review`, fresh && `${fresh} new`].filter(Boolean).join(' and ')
-              : 'New questions tomorrow'}
-          </span>
-        </div>
-        {daily.length > 0 && <Link className="button big" to="/daily">Start</Link>}
-        {!daily.length && <p>Want more? Pick any quiz below. Anything you miss comes back in your daily quiz.</p>}
-        {cards.size === 0 && <p>Learn the world map a few countries a day. Each one comes back just before you'd forget it.</p>}
-      </section>
+        <section className="panel">
+          <div className="sign">
+            <h2>{daily.length ? "Today's quiz" : 'Done for today'}</h2>
+            <span>
+              {daily.length
+                ? [due && `${due} to review`, fresh && `${fresh} new`].filter(Boolean).join(' and ')
+                : 'New questions tomorrow'}
+            </span>
+          </div>
+          {daily.length > 0 && <Link className="button big" to="/daily">Start</Link>}
+          {!daily.length && <p>Want more? Pick any quiz below. Anything you miss comes back in your daily quiz.</p>}
+          {cards.size === 0 && <p>Learn a few countries a day and watch the world light up. Each one comes back just before you'd forget it.</p>}
+        </section>
 
-      <section className="progress" aria-label="Your progress">
         {failed && <p className="notice">The map didn't load. Check your connection, then reload the page.</p>}
         {world ? (
-          <MapView world={world} frame="world" paint={paint} label="World map coloured by how well you know each country" onPick={setPicked} dotBelow={4}
-            names={picked ? [{ placeId: picked, text: getPlace(picked).name }] : []} />
+          <MapView world={world} frame="world" paint={paint} label="World map, brighter where you know the country better" onPick={setPicked}
+            dotBelow={4} inset={panelInset} names={picked ? [{ placeId: picked, text: getPlace(picked).name }] : []} />
         ) : !failed && <p className="notice">Loading the map…</p>}
-        <div className="legend">
+
+        <section className="legend" aria-label="Your progress">
           <fieldset>
             <legend className="sr-only">Show progress for</legend>
             {([['locate', 'Finding'], ['name', 'Naming']] as const).map(([id, name]) => (
-              <label key={id}><input type="radio" name="skill" checked={skill === id} onChange={() => setSkill(id)} />{name}</label>
+              <label key={id}><input type="radio" name="skill" checked={skill === id} onChange={() => setSkill(id)} /><span>{name}</span></label>
             ))}
           </fieldset>
           <ul>
@@ -85,33 +86,39 @@ export function Home() {
           <p role="status">
             {picked && `${getPlace(picked).name}: ${pickedCard ? formatDue(pickedCard.dueDay, today) : 'not started'}`}
           </p>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section className="library">
         <h2>All quizzes</h2>
-        <table>
-          <thead><tr><th scope="col">Quiz</th><th scope="col">Click it</th><th scope="col">Name it</th></tr></thead>
-          <tbody>
-            {QUIZZES.map((q) => {
-              const total = quizPlaces(q).length
-              return (
-                <tr key={q.id}>
-                  <th scope="row">{q.name}<small>{plural(total, 'country', 'countries')}</small></th>
+        <ul>
+          {QUIZZES.map((q) => {
+            const places = quizPlaces(q)
+            const lit = (s: Strength) => places.filter((p) => strength(cards.get(cardKey(p.id, skill))) === s).length
+            return (
+              <li key={q.id}>
+                <h3>{q.name}</h3>
+                <small>{plural(places.length, 'country', 'countries')}</small>
+                <div className="lit" aria-hidden="true">
+                  {(['strong', 'familiar', 'learning'] as const).map((s) => (
+                    <i key={s} className={s} style={{ width: `${(lit(s) / places.length) * 100}%` }} />
+                  ))}
+                </div>
+                <div className="modes">
                   {(['click', 'type'] as Mode[]).map((mode) => {
                     const best = bestAttempt(attempts, q.id, mode)
+                    const verb = mode === 'click' ? 'Click it' : 'Name it'
                     return (
-                      <td key={mode}>
-                        <Link className="button quiet" to={`/quiz/${q.id}/${mode}`} aria-label={`${mode === 'click' ? 'Click' : 'Name'} the countries: ${q.name}`}>Play</Link>
-                        <small>{best ? `Best ${best.score}` : ''}</small>
-                      </td>
+                      <Link key={mode} className="button quiet" to={`/quiz/${q.id}/${mode}`} aria-label={`${verb}: ${q.name}`}>
+                        {verb}{best && <small>Best {best.score}</small>}
+                      </Link>
                     )
                   })}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       </section>
     </main>
   )
