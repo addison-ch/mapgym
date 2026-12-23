@@ -1,4 +1,4 @@
-# Mapgym
+# mapgym
 
 Learn every country on the world map with short, Sporcle-style quizzes. Spaced
 repetition (FSRS) decides what each day's quiz asks.

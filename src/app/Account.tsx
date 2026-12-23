@@ -32,7 +32,7 @@ export function Account() {
     <div className="account">
       <button className="button quiet" onClick={() => dialog.current?.showModal()}>Sign in</button>
       <dialog ref={dialog} aria-labelledby="signin-title">
-        <h2 id="signin-title">Sign in to use Mapgym on other devices</h2>
+        <h2 id="signin-title">Sign in to use mapgym on other devices</h2>
         {state === 'sent' ? (
           <p role="status">Check {address} for a sign-in link, and open it in this browser.</p>
         ) : (

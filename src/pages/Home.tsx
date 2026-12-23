@@ -48,7 +48,7 @@ export function Home() {
   return (
     <main className="home">
       <header className="top">
-        <h1>Mapgym</h1>
+        <h1>mapgym</h1>
         <Account />
       </header>
 
